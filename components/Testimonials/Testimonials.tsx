@@ -3,7 +3,7 @@ import { testimonials as staticTestimonials } from "@/Data/data";
 import { FaQuoteLeft, FaPen, FaTimes } from "react-icons/fa";
 import { useScrollReveal } from "@/lib/useScrollReveal";
 import { useRef, useState, useEffect } from "react";
-import { supabase, type TestimonialRow } from "@/lib/supabase";
+import type { TestimonialRow } from "@/lib/testimonials";
 import TestimonialForm from "./TestimonialForm";
 import Image from "next/image";
 
@@ -148,6 +148,9 @@ const TestimonialCard = ({ t, onOpen }: { t: Testimonial; onOpen: (t: Testimonia
   );
 };
 
+/* How many times the list is repeated while the marquee runs */
+const COPIES = 4;
+
 /* ── Main section ── */
 const Testimonials = () => {
   const headingRef = useScrollReveal<HTMLDivElement>();
@@ -161,27 +164,34 @@ const Testimonials = () => {
   const openModal  = (t: Testimonial) => { setSelected(t); if (stripRef.current) stripRef.current.style.animationPlayState = "paused"; };
   const closeModal = ()               => { setSelected(null); if (stripRef.current) stripRef.current.style.animationPlayState = "running"; };
 
-  // Fetch approved testimonials from Supabase
+  // Fetch approved testimonials from DynamoDB (via our API route)
   useEffect(() => {
     const fetchTestimonials = async () => {
-      const { data, error } = await supabase
-        .from("testimonials")
-        .select("*")
-        .eq("approved", true)
-        .order("created_at", { ascending: false });
-
-      if (!error && data && (data as TestimonialRow[]).length > 0) {
-        setTestimonials(data as TestimonialRow[]);
+      try {
+        const res = await fetch("/api/testimonials");
+        if (!res.ok) return;
+        const data = (await res.json()) as TestimonialRow[];
+        if (Array.isArray(data) && data.length > 0) setTestimonials(data);
+      } catch {
+        // Keep the static testimonials if the API is unreachable
       }
     };
     fetchTestimonials();
   }, []);
 
+  // Keep the latest value readable from the resize listener without re-binding it
+  const animatingRef = useRef(false);
+  useEffect(() => { animatingRef.current = shouldAnimate; }, [shouldAnimate]);
+
   // Check if cards overflow the container — if yes, enable marquee
   useEffect(() => {
     const check = () => {
       if (containerRef.current && stripRef.current) {
-        setShouldAnimate(stripRef.current.scrollWidth > containerRef.current.clientWidth);
+        // While animating, the strip holds COPIES sets of cards; measure just one set
+        const oneSetWidth = animatingRef.current
+          ? stripRef.current.scrollWidth / COPIES
+          : stripRef.current.scrollWidth;
+        setShouldAnimate(oneSetWidth > containerRef.current.clientWidth);
       }
     };
     // Small delay to let layout settle after testimonials load
@@ -192,7 +202,7 @@ const Testimonials = () => {
 
   // Only duplicate items when animating
   const ITEMS = shouldAnimate
-    ? [...testimonials, ...testimonials, ...testimonials, ...testimonials]
+    ? Array.from({ length: COPIES }, () => testimonials).flat()
     : testimonials;
 
   const pause  = () => { if (stripRef.current) stripRef.current.style.animationPlayState = "paused";  };

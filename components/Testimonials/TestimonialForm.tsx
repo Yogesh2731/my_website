@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { FaTimes, FaCamera } from "react-icons/fa";
 import Image from "next/image";
 
@@ -50,30 +49,16 @@ const TestimonialForm = ({ onClose, standalone = false }: Props) => {
     setErrorMsg("");
 
     try {
-      let image_url: string | null = null;
+      const body = new FormData(e.currentTarget as HTMLFormElement);
+      // Controlled inputs: send the state values, plus the selected photo
+      (Object.keys(form) as (keyof FormState)[]).forEach((k) => body.set(k, form[k]));
+      if (imageFile) body.set("image", imageFile);
 
-      if (imageFile) {
-        const ext = imageFile.name.split(".").pop();
-        const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("testimonial-avatars")
-          .upload(filename, imageFile, { contentType: imageFile.type });
-
-        if (uploadError) throw new Error("Image upload failed. Please try without a photo.");
-
-        const { data: urlData } = supabase.storage
-          .from("testimonial-avatars")
-          .getPublicUrl(filename);
-
-        image_url = urlData.publicUrl;
+      const res = await fetch("/api/testimonials", { method: "POST", body });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? "Submission failed. Please try again.");
       }
-
-      const { error: insertError } = await supabase
-        .from("testimonials")
-        .insert([{ ...form, image_url, approved: true }]);
-
-      if (insertError) throw new Error("Submission failed. Please try again.");
 
       setStatus("success");
     } catch (err) {
@@ -134,6 +119,16 @@ const TestimonialForm = ({ onClose, standalone = false }: Props) => {
           )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+
+            {/* Honeypot for spam bots: hidden from people, ignored by the server if filled */}
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
 
             {/* Profile photo */}
             <div className="flex items-center gap-4">

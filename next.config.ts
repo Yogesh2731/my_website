@@ -6,7 +6,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "github-readme-stats.vercel.app" },
       { protocol: "https", hostname: "ghchart.rshah.org" },
       { protocol: "https", hostname: "images.unsplash.com" },
-      { protocol: "https", hostname: "*.supabase.co" },
+      // Testimonial avatars uploaded to S3 (bucket.s3.region.amazonaws.com/avatars/...)
+      { protocol: "https", hostname: "*.s3.*.amazonaws.com", pathname: "/avatars/**" },
     ],
   },
 };
