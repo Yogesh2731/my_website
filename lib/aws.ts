@@ -4,16 +4,19 @@ import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { S3Client } from "@aws-sdk/client-s3";
 
+// Read a setting, ignoring stray spaces/newlines or quotes pasted into the dashboard
+const read = (name: string) => process.env[name]?.trim().replace(/^["']|["']$/g, "") || undefined;
+
 // Vercel reserves the standard AWS_* variable names, so these use an APP_ prefix.
-const region = process.env.APP_AWS_REGION ?? "ap-south-1";
-const accessKeyId = process.env.APP_AWS_ACCESS_KEY_ID;
-const secretAccessKey = process.env.APP_AWS_SECRET_ACCESS_KEY;
+const region = read("APP_AWS_REGION") ?? "ap-south-1";
+const accessKeyId = read("APP_AWS_ACCESS_KEY_ID");
+const secretAccessKey = read("APP_AWS_SECRET_ACCESS_KEY");
 
 const credentials =
   accessKeyId && secretAccessKey ? { accessKeyId, secretAccessKey } : undefined;
 
-export const TABLE_NAME = process.env.DYNAMODB_TABLE ?? "testimonials";
-export const BUCKET_NAME = process.env.S3_BUCKET ?? "";
+export const TABLE_NAME = read("DYNAMODB_TABLE") ?? "testimonials";
+export const BUCKET_NAME = read("S3_BUCKET") ?? "";
 export const AWS_REGION = region;
 
 export const isAwsConfigured = Boolean(credentials && BUCKET_NAME);
