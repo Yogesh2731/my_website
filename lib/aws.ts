@@ -8,7 +8,14 @@ import { S3Client } from "@aws-sdk/client-s3";
 const read = (name: string) => process.env[name]?.trim().replace(/^["']|["']$/g, "") || undefined;
 
 // Vercel reserves the standard AWS_* variable names, so these use an APP_ prefix.
-const region = read("APP_AWS_REGION") ?? "ap-south-1";
+// Accept "ap-south-1" as well as things like "Asia Pacific (Mumbai) ap-south-1";
+// anything without a region code falls back to Mumbai, where the table and bucket live.
+const DEFAULT_REGION = "ap-south-1";
+const rawRegion = read("APP_AWS_REGION");
+const region = rawRegion?.toLowerCase().match(/[a-z]{2}(?:-gov)?-[a-z]+-\d/)?.[0] ?? DEFAULT_REGION;
+if (rawRegion && rawRegion.toLowerCase() !== region) {
+  console.warn(`APP_AWS_REGION "${rawRegion}" is not a region code; using "${region}".`);
+}
 const accessKeyId = read("APP_AWS_ACCESS_KEY_ID");
 const secretAccessKey = read("APP_AWS_SECRET_ACCESS_KEY");
 
